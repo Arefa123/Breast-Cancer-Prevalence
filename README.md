@@ -1,6 +1,6 @@
 # Digital Health Insights: Global Breast Cancer Prevalence
 
-**An interactive, visualization-driven dashboard to explore global breast cancer prevalence, incidence, and mortality using Python and D3.js.**
+**An interactive, high level visualization dashboard to explore top global breast cancer prevalence, incidence, and mortality using Python and D3.js.**
 * **Live Demo:** [Open Interactive Dashboard](https://arefa123.github.io/Breast-Cancer-Prevalence/)
 ## Overview
 
