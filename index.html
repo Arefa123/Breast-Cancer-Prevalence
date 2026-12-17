@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Breast Cancer Prevalence — Digital Health Plugin</title>
+  <!-- D3.js v7 & TopoJSON (Observable ecosystem) -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #ec4899;
+      --accent-soft: rgba(236, 72, 153, 0.15);
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.25rem;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    header h1 span.badge {
+      font-size: 0.7rem;
+      background: var(--accent-soft);
+      color: #f472b6;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 114, 182, 0.35);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      background: var(--surface);
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    select, button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    select:hover, button:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent-soft);
+      color: #f472b6;
+      border-color: rgba(244, 114, 182, 0.4);
+    }
+
+    button.primary:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+
+    .kpi-card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .kpi-card .value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      margin-top: 0.25rem;
+      color: var(--text);
+    }
+
+    .kpi-card .sub {
+      font-size: 0.78rem;
+      color: #f472b6;
+      margin-top: 0.15rem;
+    }
+
+    /* Main Dashboard Grid */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 960px) {
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .panel-header h2 {
+      font-size: 0.98rem;
+      font-weight: 600;
+    }
+
+    .panel-header span {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    #map-container {
+      width: 100%;
+      min-height: 410px;
+      background: #0b1120;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #map-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .country {
+      stroke: #1e293b;
+      stroke-width: 0.6px;
+      transition: opacity 0.15s ease, stroke 0.15s ease;
+    }
+
+    .country:hover {
+      stroke: #f8fafc;
+      stroke-width: 1.4px;
+      cursor: pointer;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .legend-bar {
+      height: 10px;
+      flex: 1;
+      border-radius: 5px;
+      max-width: 240px;
+    }
+
+    #bar-container {
+      width: 100%;
+      min-height: 410px;
+    }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.8rem;
+      color: var(--text);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      z-index: 1000;
+    }
+
+    .tooltip strong {
+      color: #f472b6;
+      display: block;
+      margin-bottom: 0.2rem;
+      font-size: 0.88rem;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Global Breast Cancer Prevalence <span class="badge">D3.js + Python</span></h1>
+        <p>Interactive epidemiological dashboard for public health researchers · Omarchy HTML Plugin</p>
+      </div>
+    </header>
+
+    <!-- Interactive Controls -->
+    <div class="controls">
+      <div class="control-group">
+        <label for="metric-select">Metric:</label>
+        <select id="metric-select">
+          <option value="prevalence">5-Year Prevalence (per 100k)</option>
+          <option value="incidence">Incidence Rate (ASR per 100k)</option>
+          <option value="mortality">Mortality Rate (ASR per 100k)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="region-select">Region:</label>
+        <select id="region-select">
+          <option value="All">All Regions (Global)</option>
+          <option value="Europe">Europe</option>
+          <option value="Americas">Americas</option>
+          <option value="Asia">Asia</option>
+          <option value="Oceania">Oceania</option>
+          <option value="Africa">Africa</option>
+        </select>
+      </div>
+
+      <button id="reset-btn" class="primary">Reset View & Filters</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="label">Selected Countries</div>
+        <div class="value" id="kpi-count">—</div>
+        <div class="sub" id="kpi-region-label">Global Scope</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">Average Rate</div>
+        <div class="value" id="kpi-avg">—</div>
+        <div class="sub">per 100,000 women</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">Highest Burden</div>
+        <div class="value" id="kpi-max-country">—</div>
+        <div class="sub" id="kpi-max-val">—</div>
+      </div>
+    </div>
+
+    <!-- Main Visualizations -->
+    <div class="dashboard-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Interactive Choropleth World Map</h2>
+          <span>Scroll to zoom · Drag to pan · Hover for details</span>
+        </div>
+        <div id="map-container"></div>
+        <div class="legend">
+          <span>Low</span>
+          <div class="legend-bar" id="legend-bar"></div>
+          <span id="legend-max">High</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Top Countries Comparison</h2>
+          <span id="bar-subtitle">Sorted by selected metric</span>
+        </div>
+        <div id="bar-container"></div>
+      </div>
+    </div>
+
+    <footer>
+      Digital Health Final Exam Project · Built with Python (Data Pipeline) & Observable/D3.js (Interactive Frontend) · Compatible with TryOmarchy HTML Plugin
+    </footer>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    // Cleaned JSON dataset (matches output schema from process_data.py)
+    // Numeric ISO 3166-1 IDs map directly to world-atlas TopoJSON
+    const healthData = [
+      { id: "056", country: "Belgium", region: "Europe", prevalence: 342.4, incidence: 113.2, mortality: 15.1 },
+      { id: "528", country: "Netherlands", region: "Europe", prevalence: 318.0, incidence: 100.9, mortality: 14.5 },
+      { id: "250", country: "France", region: "Europe", prevalence: 310.5, incidence: 99.1, mortality: 14.8 },
+      { id: "276", country: "Germany", region: "Europe", prevalence: 295.2, incidence: 91.5, mortality: 15.2 },
+      { id: "826", country: "United Kingdom", region: "Europe", prevalence: 288.7, incidence: 87.7, mortality: 14.0 },
+      { id: "380", country: "Italy", region: "Europe", prevalence: 280.1, incidence: 86.2, mortality: 13.4 },
+      { id: "724", country: "Spain", region: "Europe", prevalence: 264.8, incidence: 80.5, mortality: 11.8 },
+      { id: "752", country: "Sweden", region: "Europe", prevalence: 279.0, incidence: 89.0, mortality: 12.1 },
+      { id: "616", country: "Poland", region: "Europe", prevalence: 215.3, incidence: 69.8, mortality: 16.4 },
+      { id: "840", country: "United States", region: "Americas", prevalence: 302.1, incidence: 95.3, mortality: 12.4 },
+      { id: "124", country: "Canada", region: "Americas", prevalence: 274.5, incidence: 84.6, mortality: 12.9 },
+      { id: "032", country: "Argentina", region: "Americas", prevalence: 221.0, incidence: 73.1, mortality: 16.7 },
+      { id: "076", country: "Brazil", region: "Americas", prevalence: 196.4, incidence: 61.9, mortality: 14.2 },
+      { id: "484", country: "Mexico", region: "Americas", prevalence: 140.2, incidence: 40.5, mortality: 10.6 },
+      { id: "036", country: "Australia", region: "Oceania", prevalence: 312.8, incidence: 101.5, mortality: 12.3 },
+      { id: "554", country: "New Zealand", region: "Oceania", prevalence: 298.4, incidence: 92.6, mortality: 13.8 },
+      { id: "392", country: "Japan", region: "Asia", prevalence: 235.6, incidence: 76.3, mortality: 9.7 },
+      { id: "410", country: "South Korea", region: "Asia", prevalence: 218.9, incidence: 64.2, mortality: 6.4 },
+      { id: "156", country: "China", region: "Asia", prevalence: 128.4, incidence: 39.1, mortality: 10.0 },
+      { id: "356", country: "India", region: "Asia", prevalence: 78.5, incidence: 25.8, mortality: 13.3 },
+      { id: "360", country: "Indonesia", region: "Asia", prevalence: 112.0, incidence: 44.0, mortality: 15.3 },
+      { id: "710", country: "South Africa", region: "Africa", prevalence: 145.6, incidence: 49.4, mortality: 15.9 },
+      { id: "818", country: "Egypt", region: "Africa", prevalence: 138.2, incidence: 48.8, mortality: 20.4 },
+      { id: "566", country: "Nigeria", region: "Africa", prevalence: 114.5, incidence: 49.0, mortality: 25.5 },
+      { id: "404", country: "Kenya", region: "Africa", prevalence: 98.4, incidence: 41.0, mortality: 19.6 }
+    ];
+
+    const dataById = new Map(healthData.map(d => [d.id, d]));
+
+    const metricMeta = {
+      prevalence: { label: "5-Year Prevalence", color: d3.interpolatePuRd, gradient: "linear-gradient(90deg, #f7f4f9, #df65b0, #67001f)" },
+      incidence:  { label: "Incidence Rate (ASR)", color: d3.interpolateMagma, gradient: "linear-gradient(90deg, #fcfdbf, #de4968, #3b0f70)" },
+      mortality:  { label: "Mortality Rate (ASR)", color: d3.interpolateOrRd, gradient: "linear-gradient(90deg, #fff7ec, #ef6548, #7f0000)" }
+    };
+
+    const tooltip = d3.select("#tooltip");
+    const metricSelect = d3.select("#metric-select");
+    const regionSelect = d3.select("#region-select");
+
+    let worldGeo = null;
+    let mapSvg, mapG, zoomBehavior;
+
+    // Load world topology from CDN
+    d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(world => {
+      worldGeo = topojson.feature(world, world.objects.countries);
+      initMap();
+      updateDashboard();
+    });
+
+    function initMap() {
+      const container = document.getElementById("map-container");
+      const width = container.clientWidth || 720;
+      const height = 410;
+
+      mapSvg = d3.select("#map-container")
+        .append("svg")
+        .attr("viewBox", [0, 0, width, height]);
+
+      mapG = mapSvg.append("g");
+
+      const projection = d3.geoNaturalEarth1()
+        .fitSize([width, height], worldGeo);
+      const path = d3.geoPath(projection);
+
+      mapG.selectAll("path")
+        .data(worldGeo.features)
+        .join("path")
+        .attr("class", "country")
+        .attr("d", path)
+        .on("mousemove", (event, d) => {
+          const rec = dataById.get(d.id);
+          const metric = metricSelect.property("value");
+          if (rec) {
+            tooltip
+              .style("opacity", 1)
+              .style("left", (event.clientX + 14) + "px")
+              .style("top", (event.clientY - 28) + "px")
+              .html(`
+                <strong>${rec.country} (${rec.region})</strong>
+                <div>5-Yr Prevalence: <b>${rec.prevalence}</b> / 100k</div>
+                <div>Incidence (ASR): <b>${rec.incidence}</b> / 100k</div>
+                <div>Mortality (ASR): <b>${rec.mortality}</b> / 100k</div>
+              `);
+          } else {
+            tooltip
+              .style("opacity", 1)
+              .style("left", (event.clientX + 14) + "px")
+              .style("top", (event.clientY - 28) + "px")
+              .html(`<strong>${d.properties.name || "Unknown"}</strong><div>No dataset record</div>`);
+          }
+        })
+        .on("mouseleave", () => tooltip.style("opacity", 0));
+
+      zoomBehavior = d3.zoom()
+        .scaleExtent([1, 8])
+        .on("zoom", (event) => mapG.attr("transform", event.transform));
+
+      mapSvg.call(zoomBehavior);
+    }
+
+    function updateDashboard() {
+      const metric = metricSelect.property("value");
+      const region = regionSelect.property("value");
+      const meta = metricMeta[metric];
+
+      const filtered = region === "All"
+        ? healthData
+        : healthData.filter(d => d.region === region);
+
+      const maxVal = d3.max(healthData, d => d[metric]) || 100;
+      const colorScale = d3.scaleSequential(meta.color).domain([0, maxVal]);
+
+      // Update Legend
+      d3.select("#legend-bar").style("background", meta.gradient);
+      d3.select("#legend-max").text(`High (${maxVal})`);
+
+      // Update KPIs
+      const avg = d3.mean(filtered, d => d[metric]) || 0;
+      const top = [...filtered].sort((a, b) => b[metric] - a[metric])[0];
+
+      d3.select("#kpi-count").text(filtered.length);
+      d3.select("#kpi-region-label").text(region === "All" ? "Global Scope" : `${region} Region`);
+      d3.select("#kpi-avg").text(avg.toFixed(1));
+      d3.select("#kpi-max-country").text(top ? top.country : "—");
+      d3.select("#kpi-max-val").text(top ? `${top[metric]} per 100k` : "—");
+
+      // Update Map Colors
+      if (mapG) {
+        mapG.selectAll(".country")
+          .transition().duration(300)
+          .attr("fill", d => {
+            const rec = dataById.get(d.id);
+            if (!rec) return "#1e293b";
+            if (region !== "All" && rec.region !== region) return "#172033";
+            return colorScale(rec[metric]);
+          })
+          .attr("opacity", d => {
+            const rec = dataById.get(d.id);
+            if (region === "All") return 1;
+            return rec && rec.region === region ? 1 : 0.35;
+          });
+      }
+
+      // Update Linked Bar Chart
+      renderBarChart(filtered, metric, meta, maxVal);
+    }
+
+    function renderBarChart(data, metric, meta, maxVal) {
+      const container = document.getElementById("bar-container");
+      d3.select("#bar-container").selectAll("*").remove();
+
+      const sorted = [...data].sort((a, b) => b[metric] - a[metric]).slice(0, 12);
+      const margin = { top: 10, right: 42, bottom: 25, left: 105 };
+      const width = (container.clientWidth || 340) - margin.left - margin.right;
+      const height = 375 - margin.top - margin.bottom;
+
+      const svg = d3.select("#bar-container")
+        .append("svg")
+        .attr("viewBox", [0, 0, width + margin.left + margin.right, height + margin.top + margin.bottom])
+        .append("g")
+        .attr("transform", `translate(${margin.left},${margin.top})`);
+
+      const x = d3.scaleLinear().domain([0, maxVal]).range([0, width]);
+      const y = d3.scaleBand().domain(sorted.map(d => d.country)).range([0, height]).padding(0.22);
+
+      const colorScale = d3.scaleSequential(meta.color).domain([0, maxVal]);
+
+      svg.selectAll("rect")
+        .data(sorted)
+        .join("rect")
+        .attr("x", 0)
+        .attr("y", d => y(d.country))
+        .attr("height", y.bandwidth())
+        .attr("rx", 4)
+        .attr("fill", d => colorScale(d[metric]))
+        .attr("width", 0)
+        .transition().duration(450)
+        .attr("width", d => x(d[metric]));
+
+      svg.selectAll(".val-label")
+        .data(sorted)
+        .join("text")
+        .attr("class", "val-label")
+        .attr("x", d => x(d[metric]) + 5)
+        .attr("y", d => y(d.country) + y.bandwidth() / 2 + 4)
+        .attr("fill", "#cbd5e1")
+        .attr("font-size", "11px")
+        .text(d => d[metric].toFixed(1));
+
+      svg.append("g")
+        .call(d3.axisLeft(y).tickSize(0))
+        .selectAll("text")
+        .attr("fill", "#e2e8f0")
+        .attr("font-size", "11px");
+
+      svg.selectAll(".domain").remove();
+    }
+
+    // Event Listeners
+    metricSelect.on("change", updateDashboard);
+    regionSelect.on("change", updateDashboard);
+    d3.select("#reset-btn").on("click", () => {
+      metricSelect.property("value", "prevalence");
+      regionSelect.property("value", "All");
+      if (mapSvg && zoomBehavior) {
+        mapSvg.transition().duration(500).call(zoomBehavior.transform, d3.zoomIdentity);
+      }
+      updateDashboard();
+    });
+  </script>
+</body>
+</html>
