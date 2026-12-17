@@ -8,6 +8,8 @@ Epidemiological cancer datasets are often distributed as large, raw CSV files th
 
 It transforms raw country-level data into actionable visual insights and runs seamlessly as a responsive website (via GitHub Pages) or inside **Try Omarchy**[cite: 6].
 
+> **Data Note:** The default values embedded in `index.html` are illustrative sample data structured to match a 5-year prevalence reference window (e.g., 2020–2024). Use `process_data.py` to clean and export official WHO/IARC GLOBOCAN CSV datasets into the same JSON format.
+
 ## Interactive Dashboard
 
 * **Live Demo:** `https://<your-username>.github.io/<your-repo-name>/` *(replace with your GitHub Pages link)*
