@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Global Breast Cancer Prevalence — Digital Health Plugin</title>
+  <title>Global Breast Cancer Prevalence — D3.js Interactive Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
   <style>
@@ -53,8 +53,8 @@
     .kpi-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
     .kpi-card .value { font-size: 1.55rem; font-weight: 700; margin-top: 0.25rem; }
     .kpi-card .sub { font-size: 0.78rem; color: #f472b6; margin-top: 0.15rem; }
-    .dashboard-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.25rem; }
-    @media (max-width: 900px) { .dashboard-grid { grid-template-columns: 1fr; } }
+    .dashboard-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.25rem; }
+    @media (max-width: 960px) { .dashboard-grid { grid-template-columns: 1fr; } }
     .panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
       padding: 1rem; display: flex; flex-direction: column;
@@ -62,11 +62,17 @@
     .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
     .panel-header h2 { font-size: 0.98rem; font-weight: 600; }
     .panel-header span { font-size: 0.75rem; color: var(--text-muted); }
-    #bar-container { width: 100%; min-height: 360px; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); }
-    th { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    #map-container { width: 100%; min-height: 360px; background: #0b1120; border-radius: 8px; overflow: hidden; }
+    #map-container svg { width: 100%; height: 100%; display: block; }
+    .country { stroke: #0f172a; stroke-width: 0.5px; transition: opacity 0.15s ease; }
+    .country:hover { stroke: #f8fafc; stroke-width: 1.2px; cursor: pointer; }
+    .legend { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.65rem; font-size: 0.75rem; color: var(--text-muted); }
+    .legend-bar { height: 10px; flex: 1; border-radius: 5px; max-width: 240px; background: linear-gradient(90deg, #f7f4f9, #df65b0, #67001f); }
+    #bar-container { width: 100%; min-height: 280px; }
+    .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     tr:hover td { background: rgba(236, 72, 153, 0.08); cursor: pointer; }
     .tooltip {
@@ -82,8 +88,8 @@
   <div class="container">
     <header>
       <div>
-        <h1>Global Breast Cancer Prevalence <span class="badge">Real CSV Data · D3.js</span></h1>
-        <p>Prevalent cases and global share by continent · Built for Digital Health Final Exam (Try Omarchy / GitHub Pages)</p>
+        <h1>Global Breast Cancer Prevalence <span class="badge">D3.js · Real CSV Data</span></h1>
+        <p>Interactive continent-level world map & analytics · Digital Health Final Exam Project (GitHub Pages / Try Omarchy)</p>
       </div>
     </header>
 
@@ -101,7 +107,7 @@
           <option value="All">All Continents (Global)</option>
         </select>
       </div>
-      <button id="reset-btn" class="primary">Reset Filters</button>
+      <button id="reset-btn" class="primary">Reset View & Filters</button>
     </div>
 
     <div class="kpi-grid">
@@ -125,24 +131,30 @@
     <div class="dashboard-grid">
       <div class="panel">
         <div class="panel-header">
-          <h2>Prevalence by Continent</h2>
-          <span>Hover bars for exact figures</span>
+          <h2>Interactive Continent World Map</h2>
+          <span>Scroll to zoom · Drag to pan · Hover any country</span>
         </div>
-        <div id="bar-container"></div>
+        <div id="map-container"></div>
+        <div class="legend">
+          <span>Low</span>
+          <div class="legend-bar"></div>
+          <span id="legend-max">High</span>
+        </div>
       </div>
 
       <div class="panel">
         <div class="panel-header">
-          <h2>Cleaned Data Table</h2>
-          <span>Source: breast-prevalence.csv</span>
+          <h2>Prevalence by Continent</h2>
+          <span>Click a row to filter</span>
         </div>
+        <div id="bar-container"></div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Continent</th>
                 <th class="num">Prev. Cases</th>
-                <th class="num">Global Share</th>
+                <th class="num">Share</th>
               </tr>
             </thead>
             <tbody id="table-body"></tbody>
@@ -152,14 +164,13 @@
     </div>
 
     <footer>
-      Digital Health Final Exam Project · Data from breast-prevalence.csv (8,162,335 total prevalent cases) · Built with Python & D3.js
+      Digital Health Final Exam Project · Data source: breast-prevalence.csv (8,162,335 total prevalent cases) · Built with Python & Observable/D3.js
     </footer>
   </div>
 
   <div class="tooltip" id="tooltip"></div>
 
   <script>
-    // Exact cleaned data from breast-prevalence.csv
     const continentData = [
       { continent: "Asia", prev_cases: 3291849, percent: 40.3 },
       { continent: "Europe", prev_cases: 2208013, percent: 27.1 },
@@ -169,22 +180,111 @@
       { continent: "Oceania", prev_cases: 126982, percent: 1.6 }
     ];
 
+    const dataByContinent = new Map(continentData.map(d => [d.continent, d]));
+
+    // Map ISO numeric country IDs to the 6 continents in breast-prevalence.csv
+    const countryToContinent = {
+      // Northern America
+      "840": "Northern America", "124": "Northern America", "304": "Northern America",
+      // Latin America and the Caribbean
+      "032": "Latin America and the Caribbean", "068": "Latin America and the Caribbean", "076": "Latin America and the Caribbean",
+      "152": "Latin America and the Caribbean", "170": "Latin America and the Caribbean", "188": "Latin America and the Caribbean",
+      "192": "Latin America and the Caribbean", "214": "Latin America and the Caribbean", "218": "Latin America and the Caribbean",
+      "222": "Latin America and the Caribbean", "320": "Latin America and the Caribbean", "328": "Latin America and the Caribbean",
+      "332": "Latin America and the Caribbean", "340": "Latin America and the Caribbean", "388": "Latin America and the Caribbean",
+      "484": "Latin America and the Caribbean", "558": "Latin America and the Caribbean", "591": "Latin America and the Caribbean",
+      "600": "Latin America and the Caribbean", "604": "Latin America and the Caribbean", "630": "Latin America and the Caribbean",
+      "740": "Latin America and the Caribbean", "780": "Latin America and the Caribbean", "858": "Latin America and the Caribbean",
+      "862": "Latin America and the Caribbean",
+      // Europe
+      "008": "Europe", "040": "Europe", "112": "Europe", "056": "Europe", "070": "Europe", "100": "Europe",
+      "191": "Europe", "203": "Europe", "208": "Europe", "233": "Europe", "246": "Europe", "250": "Europe",
+      "276": "Europe", "300": "Europe", "348": "Europe", "352": "Europe", "372": "Europe", "380": "Europe",
+      "428": "Europe", "440": "Europe", "442": "Europe", "498": "Europe", "499": "Europe", "528": "Europe",
+      "807": "Europe", "578": "Europe", "616": "Europe", "620": "Europe", "642": "Europe", "643": "Europe",
+      "688": "Europe", "703": "Europe", "705": "Europe", "724": "Europe", "752": "Europe", "756": "Europe",
+      "804": "Europe", "826": "Europe",
+      // Asia
+      "004": "Asia", "051": "Asia", "031": "Asia", "050": "Asia", "064": "Asia", "096": "Asia",
+      "116": "Asia", "156": "Asia", "196": "Asia", "268": "Asia", "356": "Asia", "360": "Asia",
+      "364": "Asia", "368": "Asia", "376": "Asia", "392": "Asia", "400": "Asia", "398": "Asia",
+      "414": "Asia", "417": "Asia", "418": "Asia", "422": "Asia", "458": "Asia", "496": "Asia",
+      "104": "Asia", "524": "Asia", "408": "Asia", "512": "Asia", "586": "Asia", "275": "Asia",
+      "608": "Asia", "634": "Asia", "682": "Asia", "410": "Asia", "144": "Asia", "760": "Asia",
+      "158": "Asia", "762": "Asia", "764": "Asia", "626": "Asia", "792": "Asia", "795": "Asia",
+      "784": "Asia", "860": "Asia", "704": "Asia", "887": "Asia",
+      // Africa
+      "012": "Africa", "024": "Africa", "204": "Africa", "072": "Africa", "854": "Africa", "108": "Africa",
+      "120": "Africa", "140": "Africa", "148": "Africa", "178": "Africa", "180": "Africa", "384": "Africa",
+      "262": "Africa", "818": "Africa", "226": "Africa", "232": "Africa", "748": "Africa", "231": "Africa",
+      "266": "Africa", "270": "Africa", "288": "Africa", "324": "Africa", "624": "Africa", "404": "Africa",
+      "426": "Africa", "430": "Africa", "434": "Africa", "450": "Africa", "454": "Africa", "466": "Africa",
+      "478": "Africa", "504": "Africa", "508": "Africa", "516": "Africa", "562": "Africa", "566": "Africa",
+      "646": "Africa", "686": "Africa", "694": "Africa", "706": "Africa", "710": "Africa", "728": "Africa",
+      "729": "Africa", "834": "Africa", "768": "Africa", "788": "Africa", "800": "Africa", "894": "Africa",
+      "716": "Africa", "732": "Africa",
+      // Oceania
+      "036": "Oceania", "242": "Oceania", "540": "Oceania", "554": "Oceania", "598": "Oceania", "090": "Oceania", "548": "Oceania"
+    };
+
     const fmtInt = d3.format(",");
     const tooltip = d3.select("#tooltip");
     const metricSelect = d3.select("#metric-select");
     const continentSelect = d3.select("#continent-select");
+    let mapSvg, mapG, zoomBehavior;
 
-    // Populate dropdown
     continentData.forEach(d => {
       continentSelect.append("option").attr("value", d.continent).text(d.continent);
+    });
+
+    d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(world => {
+      const worldGeo = topojson.feature(world, world.objects.countries);
+      const container = document.getElementById("map-container");
+      const width = container.clientWidth || 720;
+      const height = 380;
+
+      mapSvg = d3.select("#map-container").append("svg").attr("viewBox", [0, 0, width, height]);
+      mapG = mapSvg.append("g");
+      const projection = d3.geoNaturalEarth1().fitSize([width, height], worldGeo);
+      const path = d3.geoPath(projection);
+
+      mapG.selectAll("path")
+        .data(worldGeo.features)
+        .join("path")
+        .attr("class", "country")
+        .attr("d", path)
+        .on("click", (event, d) => {
+          const cont = countryToContinent[d.id];
+          if (cont) {
+            continentSelect.property("value", cont);
+            updateDashboard();
+          }
+        })
+        .on("mousemove", (event, d) => {
+          const cont = countryToContinent[d.id];
+          const rec = cont ? dataByContinent.get(cont) : null;
+          tooltip.style("opacity", 1)
+            .style("left", (event.clientX + 14) + "px")
+            .style("top", (event.clientY - 28) + "px")
+            .html(rec
+              ? `<strong>${d.properties.name || "Country"} · ${cont}</strong><div>Continent cases: <b>${fmtInt(rec.prev_cases)}</b></div><div>Global share: <b>${rec.percent}%</b></div>`
+              : `<strong>${d.properties.name || "Region"}</strong><div>No continent mapping</div>`);
+        })
+        .on("mouseleave", () => tooltip.style("opacity", 0));
+
+      zoomBehavior = d3.zoom().scaleExtent([1, 8]).on("zoom", e => mapG.attr("transform", e.transform));
+      mapSvg.call(zoomBehavior);
+      updateDashboard();
     });
 
     function updateDashboard() {
       const metric = metricSelect.property("value");
       const selected = continentSelect.property("value");
-      const filtered = selected === "All"
-        ? continentData
-        : continentData.filter(d => d.continent === selected);
+      const filtered = selected === "All" ? continentData : continentData.filter(d => d.continent === selected);
+      const maxVal = d3.max(continentData, d => d[metric]);
+      const color = d3.scaleSequential(d3.interpolatePuRd).domain([0, maxVal]);
+
+      d3.select("#legend-max").text(metric === "prev_cases" ? `High (${fmtInt(maxVal)})` : `High (${maxVal}%)`);
 
       const totalCases = d3.sum(filtered, d => d.prev_cases);
       const totalShare = d3.sum(filtered, d => d.percent);
@@ -196,64 +296,50 @@
       d3.select("#kpi-top-name").text(top ? top.continent : "—");
       d3.select("#kpi-top-val").text(top ? `${fmtInt(top.prev_cases)} cases (${top.percent}%)` : "—");
 
-      renderBarChart(filtered, metric);
+      if (mapG) {
+        mapG.selectAll(".country").transition().duration(300)
+          .attr("fill", d => {
+            const cont = countryToContinent[d.id];
+            const rec = cont ? dataByContinent.get(cont) : null;
+            if (!rec) return "#1e293b";
+            return color(rec[metric]);
+          })
+          .attr("opacity", d => {
+            if (selected === "All") return 1;
+            return countryToContinent[d.id] === selected ? 1 : 0.25;
+          });
+      }
+
+      renderBarChart(filtered, metric, maxVal, color);
       renderTable(filtered);
     }
 
-    function renderBarChart(data, metric) {
+    function renderBarChart(data, metric, maxVal, color) {
       const container = document.getElementById("bar-container");
       d3.select("#bar-container").selectAll("*").remove();
-
       const sorted = [...data].sort((a, b) => b[metric] - a[metric]);
-      const margin = { top: 15, right: 70, bottom: 30, left: 190 };
-      const width = (container.clientWidth || 560) - margin.left - margin.right;
-      const height = 320 - margin.top - margin.bottom;
+      const margin = { top: 10, right: 65, bottom: 20, left: 170 };
+      const width = (container.clientWidth || 380) - margin.left - margin.right;
+      const height = 220 - margin.top - margin.bottom;
 
-      const svg = d3.select("#bar-container")
-        .append("svg")
+      const svg = d3.select("#bar-container").append("svg")
         .attr("viewBox", [0, 0, width + margin.left + margin.right, height + margin.top + margin.bottom])
-        .append("g")
-        .attr("transform", `translate(${margin.left},${margin.top})`);
+        .append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
-      const maxVal = d3.max(continentData, d => d[metric]);
       const x = d3.scaleLinear().domain([0, maxVal]).range([0, width]);
       const y = d3.scaleBand().domain(sorted.map(d => d.continent)).range([0, height]).padding(0.28);
-      const color = d3.scaleSequential(d3.interpolatePuRd).domain([0, maxVal]);
 
-      svg.selectAll("rect")
-        .data(sorted)
-        .join("rect")
-        .attr("x", 0)
-        .attr("y", d => y(d.continent))
-        .attr("height", y.bandwidth())
-        .attr("rx", 5)
-        .attr("fill", d => color(d[metric]))
-        .on("mousemove", (event, d) => {
-          tooltip.style("opacity", 1)
-            .style("left", (event.clientX + 14) + "px")
-            .style("top", (event.clientY - 28) + "px")
-            .html(`<strong>${d.continent}</strong><div>Cases: <b>${fmtInt(d.prev_cases)}</b></div><div>Share: <b>${d.percent}%</b></div>`);
-        })
-        .on("mouseleave", () => tooltip.style("opacity", 0))
-        .attr("width", 0)
-        .transition().duration(450)
-        .attr("width", d => x(d[metric]));
+      svg.selectAll("rect").data(sorted).join("rect")
+        .attr("x", 0).attr("y", d => y(d.continent)).attr("height", y.bandwidth()).attr("rx", 4)
+        .attr("fill", d => color(d[metric])).attr("width", 0)
+        .transition().duration(400).attr("width", d => x(d[metric]));
 
-      svg.selectAll(".val-label")
-        .data(sorted)
-        .join("text")
-        .attr("x", d => x(d[metric]) + 8)
-        .attr("y", d => y(d.continent) + y.bandwidth() / 2 + 4)
-        .attr("fill", "#e2e8f0")
-        .attr("font-size", "12px")
+      svg.selectAll(".val-label").data(sorted).join("text")
+        .attr("x", d => x(d[metric]) + 6).attr("y", d => y(d.continent) + y.bandwidth() / 2 + 4)
+        .attr("fill", "#e2e8f0").attr("font-size", "11px")
         .text(d => metric === "prev_cases" ? fmtInt(d.prev_cases) : d.percent + "%");
 
-      svg.append("g")
-        .call(d3.axisLeft(y).tickSize(0))
-        .selectAll("text")
-        .attr("fill", "#e2e8f0")
-        .attr("font-size", "12px");
-
+      svg.append("g").call(d3.axisLeft(y).tickSize(0)).selectAll("text").attr("fill", "#e2e8f0").attr("font-size", "11px");
       svg.selectAll(".domain").remove();
     }
 
@@ -276,10 +362,9 @@
     d3.select("#reset-btn").on("click", () => {
       metricSelect.property("value", "prev_cases");
       continentSelect.property("value", "All");
+      if (mapSvg && zoomBehavior) mapSvg.transition().duration(450).call(zoomBehavior.transform, d3.zoomIdentity);
       updateDashboard();
     });
-
-    updateDashboard();
   </script>
 </body>
 </html>
